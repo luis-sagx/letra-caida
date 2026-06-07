@@ -1,65 +1,47 @@
 import Phaser from 'phaser';
 
 const mono = { fontFamily: '"Courier New", monospace' };
+const bold = { ...mono, fontStyle: 'bold' as const };
 
 export class GameOverScene extends Phaser.Scene {
-  constructor() {
-    super({ key: 'GameOverScene' });
-  }
+  constructor() { super({ key: 'GameOverScene' }); }
 
   create(data: { score: number; round: number; won: boolean }): void {
     const { width: w, height: h } = this.cameras.main;
 
     const title = data.won ? 'VICTORIA' : 'GAME OVER';
-    const titleColor = data.won ? '#10b981' : '#ef4444';
+    const tc = data.won ? '#10b981' : '#ef4444';
 
-    this.add.text(w / 2, h * 0.08, title, {
-      ...mono, fontSize: '34px', color: titleColor, fontStyle: 'bold',
-    }).setOrigin(0.5);
+    // Title
+    this.add.text(w / 2, 70, title, { ...bold, fontSize: '32px', color: tc }).setOrigin(0.5);
 
     // Stats card
-    const g = this.add.graphics();
-    g.fillStyle(0xffffff, 1);
-    g.fillRect(w / 2 - 140, h * 0.16, 280, 120);
-    g.lineStyle(2, 0xe2e8f0);
-    g.strokeRect(w / 2 - 140, h * 0.16, 280, 120);
+    const cy = 160;
+    this.add.graphics()
+      .fillStyle(0xffffff, 1)
+      .fillRect(w / 2 - 140, cy - 40, 280, 130)
+      .lineStyle(2, 0xe5e7eb)
+      .strokeRect(w / 2 - 140, cy - 40, 280, 130);
 
-    this.add.text(w / 2, h * 0.22, `Ronda ${data.round} / 8`, {
-      ...mono, fontSize: '22px', color: '#1e293b', fontStyle: 'bold',
-    }).setOrigin(0.5);
-
-    this.add.text(w / 2, h * 0.30, `${data.score} pts`, {
-      ...mono, fontSize: '28px', color: '#6366f1', fontStyle: 'bold',
-    }).setOrigin(0.5);
+    this.add.text(w / 2, cy - 20, `RONDA ${data.round} / 8`, { ...bold, fontSize: '16px', color: '#374151' }).setOrigin(0.5);
+    this.add.text(w / 2, cy + 10, `${data.score}`, { ...bold, fontSize: '40px', color: '#6366f1' }).setOrigin(0.5);
+    this.add.text(w / 2, cy + 40, 'puntos', { ...mono, fontSize: '10px', color: '#9ca3af' }).setOrigin(0.5);
 
     // Share
-    const shareBtn = this.add.rectangle(w / 2, h * 0.50, 200, 48, 0xf1f5f9)
-      .setStrokeStyle(2, 0xcbd5e1)
-      .setInteractive({ useHandCursor: true });
-    this.add.text(w / 2, h * 0.50, '[ COMPARTIR ]', {
-      ...mono, fontSize: '14px', color: '#1e293b', fontStyle: 'bold',
-    }).setOrigin(0.5);
-    shareBtn.on('pointerover', () => shareBtn.setFillStyle(0xe2e8f0));
-    shareBtn.on('pointerout', () => shareBtn.setFillStyle(0xf1f5f9));
-    shareBtn.on('pointerdown', () => this.shareResult(data));
+    const sBy = 340;
+    const sB = this.add.rectangle(w / 2, sBy, 220, 48, 0xf3f4f6).setStrokeStyle(2, 0xd1d5db).setInteractive({ useHandCursor: true });
+    this.add.text(w / 2, sBy, '[ COMPARTIR ]', { ...bold, fontSize: '13px', color: '#374151' }).setOrigin(0.5);
+    sB.on('pointerover', () => sB.setFillStyle(0xe5e7eb));
+    sB.on('pointerout', () => sB.setFillStyle(0xf3f4f6));
+    sB.on('pointerdown', () => this.shareResult(data));
 
     // Play again
-    const playBtn = this.add.rectangle(w / 2, h * 0.63, 200, 54, 0x6366f1)
-      .setInteractive({ useHandCursor: true });
-    this.add.text(w / 2, h * 0.63, 'OTRA RUN', {
-      ...mono, fontSize: '20px', color: '#ffffff', fontStyle: 'bold',
-    }).setOrigin(0.5);
-    playBtn.on('pointerover', () => playBtn.setFillStyle(0x818cf8));
-    playBtn.on('pointerout', () => playBtn.setFillStyle(0x6366f1));
-    playBtn.on('pointerdown', () => this.scene.start('GameScene', { round: 1, score: 0 }));
-
-    // Menu
-    const menuBtn = this.add.text(w / 2, h * 0.76, '< Menu', {
-      ...mono, fontSize: '14px', color: '#64748b',
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    menuBtn.on('pointerover', () => menuBtn.setColor('#6366f1'));
-    menuBtn.on('pointerout', () => menuBtn.setColor('#64748b'));
-    menuBtn.on('pointerdown', () => this.scene.start('MenuScene'));
+    const pBy = 420;
+    const pB = this.add.rectangle(w / 2, pBy, 220, 56, 0x6366f1).setInteractive({ useHandCursor: true });
+    this.add.text(w / 2, pBy, 'JUGAR DE NUEVO', { ...bold, fontSize: '16px', color: '#ffffff' }).setOrigin(0.5);
+    pB.on('pointerover', () => pB.setFillStyle(0x818cf8));
+    pB.on('pointerout', () => pB.setFillStyle(0x6366f1));
+    pB.on('pointerdown', () => this.scene.start('MenuScene'));
 
     // Save stats
     const saved = localStorage.getItem('letra-caida-stats');
@@ -71,16 +53,15 @@ export class GameOverScene extends Phaser.Scene {
 
   private shareResult(data: { score: number; round: number; won: boolean }): void {
     const tag = data.won ? 'VICTORIA' : 'GAME OVER';
-    const text = `[${tag}] LetraCaida — Ronda ${data.round}/8 · ${data.score} pts`;
+    const text = `[${tag}] LetraCaida — R ${data.round}/8 · ${data.score} pts`;
 
     if (navigator.share) {
       navigator.share({ title: 'LetraCaida', text });
     } else {
       navigator.clipboard.writeText(text).then(() => {
-        const t = this.add.text(this.cameras.main.width / 2,
-          this.cameras.main.height * 0.88, 'Copiado al portapapeles', {
-            ...mono, fontSize: '12px', color: '#10b981',
-          }).setOrigin(0.5).setDepth(5);
+        const t = this.add.text(this.cameras.main.width / 2, 500, 'Copiado!', {
+          ...mono, fontSize: '11px', color: '#10b981',
+        }).setOrigin(0.5).setDepth(5);
         this.time.delayedCall(2000, () => t.destroy());
       });
     }
