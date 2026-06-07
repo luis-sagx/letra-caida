@@ -11,9 +11,12 @@ const config: Phaser.Types.Core.GameConfig = {
   height: 720,
   parent: 'game-container',
   backgroundColor: '#f8fafc',
+  roundPixels: true,
+  antialias: true,
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
+    autoRound: true,
   },
   scene: [BootScene, MenuScene, GameScene, PowerUpScene, GameOverScene],
 };

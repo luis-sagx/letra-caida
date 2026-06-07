@@ -10,8 +10,8 @@ import { SelectionPath } from '../objects/SelectionPath';
 import type { Goal, PowerUp } from '../types/game';
 
 const BOARD_OFFSET_Y = 80;
-const FALL_INTERVAL_BASE = 1200;
-const FALL_INTERVAL_MIN = 400;
+const FALL_INTERVAL_BASE = 1000;
+const FALL_INTERVAL_MIN = 350;
 
 type GameMode = 'manual' | 'auto';
 
@@ -35,9 +35,9 @@ export class GameScene extends Phaser.Scene {
   private fallTimer!: Phaser.Time.TimerEvent;
   private fallInterval = FALL_INTERVAL_BASE;
   private baseFallInterval = FALL_INTERVAL_BASE;
-  private lockDelay = 0;
   private ghostTile: Phaser.GameObjects.Rectangle | null = null;
   private softDropping = false;
+  private locked = false; // true when piece has landed and is locking
 
   private round = 1;
   private totalRounds = 8;
@@ -56,14 +56,14 @@ export class GameScene extends Phaser.Scene {
   private rightBtn!: Phaser.GameObjects.Rectangle;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private enterKey!: Phaser.Input.Keyboard.Key;
-  private tabKey!: Phaser.Input.Keyboard.Key;
 
   constructor() {
     super({ key: 'GameScene' });
   }
 
-  create(data: { round: number; score: number }): void {
+  create(data: { round: number; score: number; mode?: GameMode }): void {
     this.round = data.round || 1;
+    this.mode = data.mode || 'auto';
     this.gameOver = false;
     this.powerUpPending = false;
     this.selectedTiles = [];
@@ -72,8 +72,8 @@ export class GameScene extends Phaser.Scene {
     this.fallingTile = null;
     this.fallingRow = 0;
     this.fallingCol = 3;
-    this.lockDelay = 0;
     this.softDropping = false;
+    this.locked = false;
 
     const dictionary: Set<string> = this.registry.get('dictionary');
     const weights: Record<string, number> = { ...this.registry.get('letterWeights') };
@@ -95,10 +95,9 @@ export class GameScene extends Phaser.Scene {
     if (this.input.keyboard) {
       this.cursors = this.input.keyboard.createCursorKeys();
       this.enterKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
-      this.tabKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
     }
 
-    this.baseFallInterval = Math.max(FALL_INTERVAL_BASE - (this.round - 1) * 100, FALL_INTERVAL_MIN);
+    this.baseFallInterval = Math.max(FALL_INTERVAL_BASE - (this.round - 1) * 80, FALL_INTERVAL_MIN);
     this.fallInterval = this.baseFallInterval;
 
     this.fallTimer = this.time.addEvent({
@@ -108,10 +107,11 @@ export class GameScene extends Phaser.Scene {
       loop: true,
     });
 
+    // Gradual speedup
     this.time.addEvent({
-      delay: 20000,
+      delay: 18000,
       callback: () => {
-        this.baseFallInterval = Math.max(this.baseFallInterval - 100, 300);
+        this.baseFallInterval = Math.max(this.baseFallInterval - 80, 280);
         if (!this.softDropping) this.fallInterval = this.baseFallInterval;
         this.fallTimer.reset({
           delay: this.fallInterval, callback: this.fallStep, callbackScope: this, loop: true,
@@ -127,19 +127,26 @@ export class GameScene extends Phaser.Scene {
     this.spawnFallingLetter();
   }
 
-  // ─── BOARD BACKGROUND ───────────────────────────────────
+  // ─── BOARD ───────────────────────────────────────────────
 
   private drawBoardBackground(): void {
     const g = this.add.graphics();
-    g.fillStyle(0xffffff, 1);
     const ts = LetterTile.tileSize();
     const ox = 24, oy = BOARD_OFFSET_Y;
-    g.fillRect(ox - 6, oy - 6, 8 * ts + 12, 10 * ts + 12);
-    g.lineStyle(2, 0xe2e8f0, 1);
-    g.strokeRect(ox - 6, oy - 6, 8 * ts + 12, 10 * ts + 12);
 
+    // Board shadow
+    g.fillStyle(0x000000, 0.04);
+    g.fillRect(ox - 4, oy - 4, 8 * ts + 8, 10 * ts + 8);
+
+    // Board surface
+    g.fillStyle(0xffffff, 1);
+    g.fillRect(ox - 4, oy - 4, 8 * ts + 8, 10 * ts + 8);
+    g.lineStyle(2, 0xcbd5e1, 1);
+    g.strokeRect(ox - 4, oy - 4, 8 * ts + 8, 10 * ts + 8);
+
+    // Grid
     const grid = this.add.graphics();
-    grid.lineStyle(1, 0xe2e8f0, 0.5);
+    grid.lineStyle(1, 0xf1f5f9, 1);
     for (let r = 0; r <= 10; r++) {
       grid.moveTo(ox, oy + r * ts);
       grid.lineTo(ox + 8 * ts, oy + r * ts);
@@ -156,25 +163,27 @@ export class GameScene extends Phaser.Scene {
   private createHUD(): void {
     const mono = { fontFamily: '"Courier New", monospace' };
 
-    this.scoreText = this.add.text(12, 10, 'Puntos: 0', {
-      ...mono, fontSize: '15px', color: '#6366f1', fontStyle: 'bold',
+    // Mode badge
+    const modeColor = this.mode === 'auto' ? '#10b981' : '#f59e0b';
+    const modeLabel = this.mode === 'auto' ? 'AUTO' : 'MANUAL';
+    this.modeText = this.add.text(200, 10, `[ ${modeLabel} ]`, {
+      ...mono, fontSize: '12px', color: modeColor, fontStyle: 'bold',
+    }).setOrigin(0.5, 0).setDepth(10);
+
+    this.scoreText = this.add.text(12, 28, '0 pts', {
+      ...mono, fontSize: '16px', color: '#6366f1', fontStyle: 'bold',
     }).setDepth(10);
 
-    this.comboText = this.add.text(12, 30, '', {
+    this.comboText = this.add.text(280, 28, '', {
       ...mono, fontSize: '13px', color: '#f59e0b', fontStyle: 'bold',
     }).setDepth(10);
 
-    this.roundText = this.add.text(280, 10, `R ${this.round}/${this.totalRounds}`, {
-      ...mono, fontSize: '13px', color: '#64748b',
+    this.roundText = this.add.text(280, 10, `R ${this.round}/8`, {
+      ...mono, fontSize: '12px', color: '#64748b',
     }).setDepth(10);
 
-    this.modeText = this.add.text(200, 30, this.mode === 'auto' ? '[AUTO]' : '[MANUAL]', {
-      ...mono, fontSize: '12px', color: this.mode === 'auto' ? '#10b981' : '#f59e0b',
-      fontStyle: 'bold',
-    }).setOrigin(0.5, 0).setDepth(10);
-
     this.goalText = this.add.text(12, 54, '', {
-      ...mono, fontSize: '12px', color: '#ef4444', fontStyle: 'bold',
+      ...mono, fontSize: '11px', color: '#ef4444', fontStyle: 'bold',
     }).setDepth(10);
 
     this.updateHUD();
@@ -182,36 +191,36 @@ export class GameScene extends Phaser.Scene {
 
   private updateHUD(): void {
     const goal = this.goalSystem.getCurrentGoal();
-    this.scoreText.setText(`Puntos: ${this.scoring.getScore()}`);
-    this.comboText.setText(this.scoring.getCombo() > 1 ? `Combo x${this.scoring.getCombo()}` : '');
-    this.goalText.setText(`> ${goal.description} (${goal.progress}/${goal.target})`);
-    this.roundText.setText(`R ${this.round}/${this.totalRounds}`);
-    this.modeText.setText(this.mode === 'auto' ? '[AUTO]' : '[MANUAL]');
-    this.modeText.setColor(this.mode === 'auto' ? '#10b981' : '#f59e0b');
+    this.scoreText.setText(`${this.scoring.getScore()} pts`);
+    this.comboText.setText(this.scoring.getCombo() > 1 ? `x${this.scoring.getCombo()}` : '');
+    this.goalText.setText(`> ${goal.description} ${goal.progress}/${goal.target}`);
+    this.roundText.setText(`R ${this.round}/8`);
   }
 
   // ─── CONTROLS ────────────────────────────────────────────
 
   private createControls(): void {
     const btnY = 670;
-    const btnSize = 56;
+    const btnW = 70; const btnH = 50;
 
-    this.leftBtn = this.add.rectangle(90, btnY, btnSize, btnSize, 0x6366f1)
+    // Left button
+    this.leftBtn = this.add.rectangle(75, btnY, btnW, btnH, 0x6366f1)
       .setInteractive().setDepth(10);
-    this.add.text(90, btnY, '<', {
-      fontSize: '28px', color: '#ffffff',
+    this.add.text(75, btnY, '<', {
+      fontSize: '24px', color: '#ffffff',
       fontFamily: '"Courier New", monospace', fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(11);
 
-    this.rightBtn = this.add.rectangle(310, btnY, btnSize, btnSize, 0x6366f1)
+    // Right button
+    this.rightBtn = this.add.rectangle(325, btnY, btnW, btnH, 0x6366f1)
       .setInteractive().setDepth(10);
-    this.add.text(310, btnY, '>', {
-      fontSize: '28px', color: '#ffffff',
+    this.add.text(325, btnY, '>', {
+      fontSize: '24px', color: '#ffffff',
       fontFamily: '"Courier New", monospace', fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(11);
 
-    // Help text
-    this.add.text(200, 645, 'ENTER: drop | TAB: mode | Arrows: move', {
+    // Help text centered between buttons
+    this.add.text(200, 650, 'ENTER = drop  |   <>  = move', {
       fontSize: '9px', color: '#94a3b8',
       fontFamily: '"Courier New", monospace', align: 'center',
     }).setOrigin(0.5).setDepth(10);
@@ -220,7 +229,7 @@ export class GameScene extends Phaser.Scene {
     const startHold = (dir: number) => {
       this.moveFalling(dir);
       holdTimer = this.time.addEvent({
-        delay: 80, callback: () => this.moveFalling(dir), loop: true,
+        delay: 70, callback: () => this.moveFalling(dir), loop: true,
       });
     };
     const stopHold = () => {
@@ -233,15 +242,6 @@ export class GameScene extends Phaser.Scene {
     this.rightBtn.on('pointerdown', () => startHold(1));
     this.rightBtn.on('pointerup', stopHold);
     this.rightBtn.on('pointerout', stopHold);
-
-    // Mode toggle button (tap center)
-    this.modeText.setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.toggleMode());
-  }
-
-  private toggleMode(): void {
-    this.mode = this.mode === 'auto' ? 'manual' : 'auto';
-    this.updateHUD();
   }
 
   // ─── FALLING LETTER ──────────────────────────────────────
@@ -251,6 +251,7 @@ export class GameScene extends Phaser.Scene {
 
     this.fallingCol = Phaser.Math.Between(0, 7);
     this.fallingRow = 0;
+    this.locked = false;
 
     if (this.board.getTile(0, this.fallingCol) !== null) {
       let found = false;
@@ -262,73 +263,112 @@ export class GameScene extends Phaser.Scene {
 
     const letter = this.spawner.spawn(this.fallingRow, this.fallingCol);
     const { x } = LetterTile.gridToPixel(this.fallingRow, this.fallingCol);
+
     this.fallingTile = new LetterTile(this, letter);
-    this.fallingTile.setAlpha(0.92);
+    this.fallingTile.setAlpha(0.9);
     this.fallingTile.setDepth(5);
-    this.fallingTile.setY(BOARD_OFFSET_Y + LetterTile.tileSize() / 2);
+    // Start above board
+    this.fallingTile.setY(BOARD_OFFSET_Y);
     this.fallingTile.setX(x);
+    this.fallingTile.setScale(0.9);
+
+    // Entrance animation
+    this.tweens.add({
+      targets: this.fallingTile,
+      scaleX: 1, scaleY: 1,
+      y: LetterTile.gridToPixel(0, this.fallingCol).y,
+      duration: 150,
+      ease: 'Back.easeOut',
+    });
+
     this.updateGhost();
   }
 
   private fallStep(): void {
-    if (!this.fallingTile || this.gameOver || this.powerUpPending) return;
+    if (!this.fallingTile || this.gameOver || this.powerUpPending || this.locked) return;
+
     const nextRow = this.fallingRow + 1;
 
+    // Check if landed
     if (nextRow >= 10 || this.board.getTile(nextRow, this.fallingCol) !== null) {
-      this.lockDelay++;
-      if (this.lockDelay >= 3) { this.lockFallingTile(); }
+      this.lockFallingTile();
       return;
     }
 
-    this.lockDelay = 0;
     this.fallingRow = nextRow;
     this.fallingTile.letterData.row = nextRow;
-    this.fallingTile.setY(LetterTile.gridToPixel(nextRow, this.fallingCol).y);
+
+    // Smooth fall tween
+    const targetY = LetterTile.gridToPixel(nextRow, this.fallingCol).y;
+    this.tweens.add({
+      targets: this.fallingTile,
+      y: targetY,
+      duration: this.softDropping ? 40 : 100,
+      ease: 'Quad.easeIn',
+    });
+
     this.updateGhost();
   }
 
   private moveFalling(direction: number): void {
-    if (!this.fallingTile || this.gameOver || this.powerUpPending) return;
+    if (!this.fallingTile || this.gameOver || this.powerUpPending || this.locked) return;
+
     const newCol = this.fallingCol + direction;
     if (newCol < 0 || newCol >= 8) return;
     if (this.board.getTile(this.fallingRow, newCol) !== null) return;
 
     this.fallingCol = newCol;
     this.fallingTile.letterData.col = newCol;
-    this.fallingTile.setX(LetterTile.gridToPixel(this.fallingRow, newCol).x);
-    this.lockDelay = 0;
+
+    this.tweens.add({
+      targets: this.fallingTile,
+      x: LetterTile.gridToPixel(this.fallingRow, newCol).x,
+      duration: 50,
+    });
+
     this.updateGhost();
   }
 
   private hardDrop(): void {
-    if (!this.fallingTile || this.gameOver || this.powerUpPending) return;
+    if (!this.fallingTile || this.gameOver || this.powerUpPending || this.locked) return;
+
     let dropRow = this.fallingRow;
     while (dropRow + 1 < 10 && this.board.getTile(dropRow + 1, this.fallingCol) === null) {
       dropRow++;
     }
+
     this.fallingRow = dropRow;
     this.fallingTile.letterData.row = dropRow;
-    this.fallingTile.setY(LetterTile.gridToPixel(dropRow, this.fallingCol).y);
-    this.lockDelay = 3;
-    this.fallStep();
+
+    this.tweens.add({
+      targets: this.fallingTile,
+      y: LetterTile.gridToPixel(dropRow, this.fallingCol).y,
+      duration: 60,
+      ease: 'Power2',
+      onComplete: () => this.lockFallingTile(),
+    });
   }
 
   private updateGhost(): void {
     if (this.ghostTile) this.ghostTile.destroy();
+
     let ghostRow = this.fallingRow;
     while (ghostRow + 1 < 10 && this.board.getTile(ghostRow + 1, this.fallingCol) === null) {
       ghostRow++;
     }
+
     if (ghostRow !== this.fallingRow) {
       const { x, y } = LetterTile.gridToPixel(ghostRow, this.fallingCol);
-      this.ghostTile = this.add.rectangle(x, y, 42, 42, 0x94a3b8, 0.12)
-        .setStrokeStyle(1, 0x94a3b8, 0.25)
+      this.ghostTile = this.add.rectangle(x, y, 42, 42, 0x94a3b8, 0.10)
+        .setStrokeStyle(1, 0x94a3b8, 0.20)
         .setDepth(3);
     }
   }
 
   private lockFallingTile(): void {
-    if (!this.fallingTile) return;
+    if (!this.fallingTile || this.locked) return;
+    this.locked = true;
+
     const tile = this.fallingTile;
     const letter = tile.letterData;
     letter.row = this.fallingRow;
@@ -342,9 +382,14 @@ export class GameScene extends Phaser.Scene {
     const { x, y } = LetterTile.gridToPixel(this.fallingRow, this.fallingCol);
     tile.setX(x); tile.setY(y);
     tile.setAlpha(1); tile.setDepth(0);
+    tile.setScale(1);
 
+    // Lock snap animation
     this.tweens.add({
-      targets: tile, scaleX: 1.08, scaleY: 1.08, duration: 60, yoyo: true,
+      targets: tile,
+      scaleX: 1.06, scaleY: 1.06,
+      duration: 60, yoyo: true,
+      ease: 'Quad.easeOut',
     });
 
     this.fallingTile = null;
@@ -353,63 +398,50 @@ export class GameScene extends Phaser.Scene {
 
     if (this.board.isFull()) { this.triggerGameOver(); return; }
 
-    // Auto mode: scan for words after each lock
+    // Auto mode: scan for words
     if (this.mode === 'auto') {
-      this.time.delayedCall(100, () => this.scanAutoWords());
+      this.time.delayedCall(80, () => this.scanAutoWords());
     }
 
-    this.time.delayedCall(150, () => this.spawnFallingLetter());
+    // Spawn next after short delay
+    this.time.delayedCall(120, () => this.spawnFallingLetter());
   }
 
-  // ─── AUTO MODE: scan board for valid words ───────────────
+  // ─── AUTO MODE ───────────────────────────────────────────
 
   private scanAutoWords(): void {
     if (this.gameOver || this.powerUpPending) return;
     const found: LetterTile[] = [];
 
-    // Scan horizontal
+    const checkSeq = (seq: LetterTile[]) => {
+      if (seq.length >= 3) {
+        const word = seq.map(t => t.letterData.char).join('');
+        if (this.validator.isValid(word)) found.push(...seq);
+      }
+    };
+
+    // Horizontal
     for (let r = 0; r < 10; r++) {
       let seq: LetterTile[] = [];
       for (let c = 0; c < 8; c++) {
         const tile = this.tileMap.get(`${r},${c}`);
-        if (tile && tile.active) {
-          seq.push(tile);
-        } else {
-          if (seq.length >= 3) {
-            const word = seq.map(t => t.letterData.char).join('');
-            if (this.validator.isValid(word)) { found.push(...seq); }
-          }
-          seq = [];
-        }
+        if (tile?.active) { seq.push(tile); }
+        else { checkSeq(seq); seq = []; }
       }
-      if (seq.length >= 3) {
-        const word = seq.map(t => t.letterData.char).join('');
-        if (this.validator.isValid(word)) { found.push(...seq); }
-      }
+      checkSeq(seq);
     }
 
-    // Scan vertical
+    // Vertical
     for (let c = 0; c < 8; c++) {
       let seq: LetterTile[] = [];
       for (let r = 0; r < 10; r++) {
         const tile = this.tileMap.get(`${r},${c}`);
-        if (tile && tile.active) {
-          seq.push(tile);
-        } else {
-          if (seq.length >= 3) {
-            const word = seq.map(t => t.letterData.char).join('');
-            if (this.validator.isValid(word)) { found.push(...seq); }
-          }
-          seq = [];
-        }
+        if (tile?.active) { seq.push(tile); }
+        else { checkSeq(seq); seq = []; }
       }
-      if (seq.length >= 3) {
-        const word = seq.map(t => t.letterData.char).join('');
-        if (this.validator.isValid(word)) { found.push(...seq); }
-      }
+      checkSeq(seq);
     }
 
-    // Deduplicate and process
     const unique = [...new Set(found)];
     if (unique.length > 0) {
       this.selectedTiles = unique;
@@ -417,12 +449,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  // ─── MANUAL MODE: drag to select ─────────────────────────
+  // ─── MANUAL DRAG ─────────────────────────────────────────
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     if (this.gameOver || this.powerUpPending) return;
-    if (this.mode === 'auto') return; // No manual selection in auto mode
-    if (pointer.y < 80 || pointer.y > BOARD_OFFSET_Y + 10 * LetterTile.tileSize()) return;
+    if (this.mode === 'auto') return;
+    if (pointer.y < BOARD_OFFSET_Y || pointer.y > BOARD_OFFSET_Y + 10 * LetterTile.tileSize()) return;
 
     this.isDragging = true;
     this.selectedTiles = [];
@@ -436,18 +468,15 @@ export class GameScene extends Phaser.Scene {
     const tile = this.getTileAtPointer(pointer);
     if (!tile) return;
 
-    const lastTile = this.selectedTiles[this.selectedTiles.length - 1];
-    if (!lastTile) { this.selectTile(tile); return; }
-    if (tile === lastTile) return;
-    if (!this.board.areAdjacent(
-      lastTile.letterData.row, lastTile.letterData.col,
-      tile.letterData.row, tile.letterData.col
-    )) return;
+    const last = this.selectedTiles[this.selectedTiles.length - 1];
+    if (!last) { this.selectTile(tile); return; }
+    if (tile === last) return;
+    if (!this.board.areAdjacent(last.letterData.row, last.letterData.col,
+      tile.letterData.row, tile.letterData.col)) return;
 
-    const prevIndex = this.selectedTiles.indexOf(tile);
-    if (prevIndex !== -1) {
-      const toDeselect = this.selectedTiles.splice(prevIndex + 1);
-      toDeselect.forEach(t => t.setHighlighted(false));
+    const prev = this.selectedTiles.indexOf(tile);
+    if (prev !== -1) {
+      this.selectedTiles.splice(prev + 1).forEach(t => t.setHighlighted(false));
       this.updateSelectionPath();
       return;
     }
@@ -465,19 +494,17 @@ export class GameScene extends Phaser.Scene {
     const word = this.selectedTiles.map(t => t.letterData.char).join('');
     if (!this.validator.isValid(word)) {
       this.selectedTiles.forEach(t => {
-        this.tweens.add({ targets: t, x: t.x - 4, duration: 40, yoyo: true, repeat: 2 });
+        this.tweens.add({ targets: t, x: t.x - 4, duration: 35, yoyo: true, repeat: 2 });
       });
       this.clearSelection(); return;
     }
     this.processValidWord();
   }
 
-  // ─── WORD PROCESSING (shared) ────────────────────────────
+  // ─── WORD PROCESSING ─────────────────────────────────────
 
   private processValidWord(): void {
     const letters = this.selectedTiles.map(t => t.letterData);
-
-    // Score
     const result = this.scoring.score(letters, [], false);
     this.showFloatingScore(result.pointsAwarded);
     this.goalSystem.reportWord(letters, result.pointsAwarded, result.comboMultiplier);
@@ -489,42 +516,31 @@ export class GameScene extends Phaser.Scene {
 
     Promise.all(tilesToRemove.map(t => t.explode())).then(() => {
       // Particles
-      const center = tilesToRemove[Math.floor(tilesToRemove.length / 2)];
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        const p = this.add.circle(center.x, center.y, 3, 0xf59e0b);
+      const c = tilesToRemove[Math.floor(tilesToRemove.length / 2)];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const p = this.add.circle(c.x, c.y, 2, 0xf59e0b, 0.7);
         this.tweens.add({
-          targets: p, x: center.x + Math.cos(a) * 45, y: center.y + Math.sin(a) * 45,
-          alpha: 0, scaleX: 0, scaleY: 0, duration: 450,
+          targets: p, x: c.x + Math.cos(a) * 35, y: c.y + Math.sin(a) * 35,
+          alpha: 0, duration: 350,
           onComplete: () => p.destroy(),
         });
       }
 
-      // Remove from tileMap
-      tilesToRemove.forEach(t => {
-        this.tileMap.delete(`${t.letterData.row},${t.letterData.col}`);
-      });
+      tilesToRemove.forEach(t => this.tileMap.delete(`${t.letterData.row},${t.letterData.col}`));
+      this.board.removeTiles(tilesToRemove.map(t => t.letterData));
 
-      // Remove from board
-      const removed = tilesToRemove.map(t => t.letterData);
-      this.board.removeTiles(removed);
-
-      // ─── FIX GRAVITY: rebuild tile positions from board state ───
+      // Rebuild tile positions from board state (gravity fix)
       const newTileMap = new Map<string, LetterTile>();
       for (const [, tile] of this.tileMap) {
         const col = tile.letterData.col;
         let foundRow = -1;
-        // Find this tile's new row by scanning the column
         for (let r = 9; r >= 0; r--) {
           const cell = this.board.getTile(r, col);
-          if (cell && cell.char === tile.letterData.char) {
-            foundRow = r;
-            break;
-          }
+          if (cell && cell.char === tile.letterData.char) { foundRow = r; break; }
         }
         if (foundRow >= 0) {
-          const oldRow = tile.letterData.row;
-          if (foundRow !== oldRow) {
+          if (foundRow !== tile.letterData.row) {
             tile.letterData.row = foundRow;
             tile.fallTo(foundRow);
           }
@@ -535,18 +551,14 @@ export class GameScene extends Phaser.Scene {
       }
       this.tileMap = newTileMap;
 
-      // Power-up trigger
+      // Power-up
       if (this.powerUpManager.shouldTrigger(this.totalWordsFormed)) {
         this.powerUpPending = true;
         this.powerUpManager.markTriggered(this.totalWordsFormed);
         this.fallTimer.paused = true;
-
-        this.scene.launch('PowerUpScene', {
-          choices: this.powerUpManager.getChoices(),
-        });
-
-        this.events.once('powerup-chosen', (powerUp: PowerUp) => {
-          this.applyPowerUp(powerUp);
+        this.scene.launch('PowerUpScene', { choices: this.powerUpManager.getChoices() });
+        this.events.once('powerup-chosen', (pu: PowerUp) => {
+          this.applyPowerUp(pu);
           this.powerUpPending = false;
           this.fallTimer.paused = false;
           if (!this.fallingTile) this.spawnFallingLetter();
@@ -554,11 +566,8 @@ export class GameScene extends Phaser.Scene {
       }
 
       if (this.goalSystem.isComplete()) {
-        if (this.round >= this.totalRounds) {
-          this.triggerVictory();
-        } else {
-          this.time.delayedCall(800, () => this.nextRound());
-        }
+        if (this.round >= this.totalRounds) this.triggerVictory();
+        else this.time.delayedCall(700, () => this.nextRound());
       }
     });
   }
@@ -580,9 +589,8 @@ export class GameScene extends Phaser.Scene {
     };
     this.powerUpManager.applyPowerUp(powerUp, state);
 
-    if (powerUp.id === 'multiplier') {
-      this.scoring.setPowerUpMultiplier(1.5);
-    } else if (powerUp.id === 'slow-time') {
+    if (powerUp.id === 'multiplier') this.scoring.setPowerUpMultiplier(1.5);
+    else if (powerUp.id === 'slow-time') {
       const orig = this.baseFallInterval;
       this.baseFallInterval = orig * 2;
       this.fallInterval = this.softDropping ? this.baseFallInterval / 3 : this.baseFallInterval;
@@ -596,12 +604,9 @@ export class GameScene extends Phaser.Scene {
           delay: this.fallInterval, callback: this.fallStep, callbackScope: this, loop: true,
         });
       });
-    } else if (powerUp.id === 'wide-dict') {
-      this.validator.setMinLength(2);
-    } else if (powerUp.id === 'premium-letters') {
-      for (const [char, w] of Object.entries(state.letterWeights)) {
-        this.spawner.adjustWeight(char, w);
-      }
+    } else if (powerUp.id === 'wide-dict') this.validator.setMinLength(2);
+    else if (powerUp.id === 'premium-letters') {
+      for (const [c, w] of Object.entries(state.letterWeights)) this.spawner.adjustWeight(c, w);
     }
   }
 
@@ -610,12 +615,12 @@ export class GameScene extends Phaser.Scene {
   private showFloatingScore(points: number): void {
     const last = this.selectedTiles[this.selectedTiles.length - 1];
     if (!last) return;
-    const t = this.add.text(last.x, last.y - 10, `+${points}`, {
-      fontSize: '18px', color: '#f59e0b',
+    const t = this.add.text(last.x, last.y - 8, `+${points}`, {
+      fontSize: '16px', color: '#f59e0b',
       fontFamily: '"Courier New", monospace', fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(20);
     this.tweens.add({
-      targets: t, y: t.y - 40, alpha: 0, duration: 800,
+      targets: t, y: t.y - 35, alpha: 0, duration: 700,
       onComplete: () => t.destroy(),
     });
   }
@@ -623,9 +628,6 @@ export class GameScene extends Phaser.Scene {
   private getTileAtPointer(pointer: Phaser.Input.Pointer): LetterTile | null {
     for (const [, tile] of this.tileMap) {
       if (tile.active && tile.getBounds().contains(pointer.x, pointer.y)) return tile;
-    }
-    if (this.fallingTile?.active && this.fallingTile.getBounds().contains(pointer.x, pointer.y)) {
-      return this.fallingTile;
     }
     return null;
   }
@@ -652,14 +654,14 @@ export class GameScene extends Phaser.Scene {
     this.round++;
     this.goalSystem.nextGoal();
     this.fallTimer.destroy();
-    this.scene.restart({ round: this.round, score: this.scoring.getScore() });
+    this.scene.restart({ round: this.round, score: this.scoring.getScore(), mode: this.mode });
   }
 
   private triggerGameOver(): void {
     if (this.gameOver) return;
     this.gameOver = true;
     this.fallTimer.destroy();
-    this.time.delayedCall(800, () => {
+    this.time.delayedCall(600, () => {
       this.scene.start('GameOverScene', {
         score: this.scoring.getScore(), round: this.round, won: false,
       });
@@ -670,26 +672,27 @@ export class GameScene extends Phaser.Scene {
     if (this.gameOver) return;
     this.gameOver = true;
     this.fallTimer.destroy();
-    this.time.delayedCall(1000, () => {
+    this.time.delayedCall(800, () => {
       this.scene.start('GameOverScene', {
         score: this.scoring.getScore(), round: this.round, won: true,
       });
     });
   }
 
-  // ─── UPDATE (KEYBOARD) ───────────────────────────────────
+  // ─── UPDATE ──────────────────────────────────────────────
 
   update(): void {
-    if (this.gameOver || this.powerUpPending || !this.fallingTile) return;
+    if (this.gameOver || this.powerUpPending) return;
 
     if (this.cursors) {
       if (Phaser.Input.Keyboard.JustDown(this.cursors.left)) this.moveFalling(-1);
       if (Phaser.Input.Keyboard.JustDown(this.cursors.right)) this.moveFalling(1);
 
-      if (this.cursors.down.isDown) {
+      // Soft drop
+      if (this.cursors.down.isDown && this.fallingTile && !this.locked) {
         if (!this.softDropping) {
           this.softDropping = true;
-          this.fallInterval = Math.max(this.baseFallInterval / 3, 80);
+          this.fallInterval = Math.max(this.baseFallInterval / 3, 60);
           this.fallTimer.reset({
             delay: this.fallInterval, callback: this.fallStep, callbackScope: this, loop: true,
           });
@@ -702,8 +705,10 @@ export class GameScene extends Phaser.Scene {
         });
       }
 
-      if (Phaser.Input.Keyboard.JustDown(this.enterKey)) this.hardDrop();
-      if (Phaser.Input.Keyboard.JustDown(this.tabKey)) this.toggleMode();
+      // Hard drop
+      if (Phaser.Input.Keyboard.JustDown(this.enterKey) && this.fallingTile && !this.locked) {
+        this.hardDrop();
+      }
     }
   }
 }
