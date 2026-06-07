@@ -1,0 +1,13 @@
+[
+  { "id": "words-3", "description": "Formá 3 palabras de 3+ letras", "type": "word-count", "target": 3, "params": { "minLength": 3 } },
+  { "id": "words-5", "description": "Formá 3 palabras de 5+ letras", "type": "word-count", "target": 3, "params": { "minLength": 5 } },
+  { "id": "words-6", "description": "Formá 2 palabras de 6+ letras", "type": "word-count", "target": 2, "params": { "minLength": 6 } },
+  { "id": "use-ñ", "description": "Usá la Ñ 2 veces", "type": "letter-use", "target": 2, "params": { "letter": "ñ" } },
+  { "id": "use-z", "description": "Usá la Z 2 veces", "type": "letter-use", "target": 2, "params": { "letter": "z" } },
+  { "id": "use-x", "description": "Usá la X 1 vez", "type": "letter-use", "target": 1, "params": { "letter": "x" } },
+  { "id": "combo-4", "description": "Hacé un combo de 4 palabras", "type": "combo", "target": 4 },
+  { "id": "combo-5", "description": "Hacé un combo de 5 palabras", "type": "combo", "target": 5 },
+  { "id": "score-300", "description": "Sumá 300 puntos en esta ronda", "type": "score", "target": 300 },
+  { "id": "score-500", "description": "Sumá 500 puntos en esta ronda", "type": "score", "target": 500 },
+  { "id": "score-800", "description": "Sumá 800 puntos en esta ronda", "type": "score", "target": 800 }
+]
