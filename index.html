@@ -2,32 +2,186 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#6366f1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LetraCaída</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
+      font-family: 'Courier New', monospace;
       background: linear-gradient(135deg, #e0e7ff 0%, #f0f4ff 50%, #fce7f3 100%);
-      overflow: hidden;
+      min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
-      min-height: 100vh;
-      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #1e293b;
     }
-    #game-container {
+    .container {
       width: 100%;
-      max-width: 400px;
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow: 0 20px 60px rgba(99, 102, 241, 0.15);
+      max-width: 420px;
+      padding: 40px 24px;
+      text-align: center;
     }
+    h1 {
+      font-size: 42px;
+      color: #4f46e5;
+      font-weight: 700;
+      letter-spacing: -1px;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 32px;
+    }
+    .card {
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 24px 20px;
+      margin-bottom: 16px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+      position: relative;
+      overflow: hidden;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+    }
+    .card.auto {
+      border-color: #10b981;
+    }
+    .card.auto:hover {
+      background: #ecfdf5;
+    }
+    .card.manual {
+      border-color: #f59e0b;
+    }
+    .card.manual:hover {
+      background: #fffbeb;
+    }
+    .card h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .card.auto h3 { color: #059669; }
+    .card.manual h3 { color: #d97706; }
+    .card p {
+      font-family: Arial, sans-serif;
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.4;
+    }
+    .card .badge {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .card.auto .badge {
+      background: #d1fae5;
+      color: #059669;
+    }
+    .card.manual .badge {
+      background: #fef3c7;
+      color: #d97706;
+    }
+    .rules-link {
+      display: inline-block;
+      margin-top: 24px;
+      font-size: 13px;
+      color: #94a3b8;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .rules-link:hover {
+      color: #6366f1;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.9);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal.open { display: flex; }
+    .modal-content {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 28px 24px;
+      max-width: 360px;
+      width: 90%;
+      color: #e2e8f0;
+      font-size: 13px;
+      line-height: 1.7;
+      position: relative;
+    }
+    .modal-close {
+      position: absolute;
+      top: 10px;
+      right: 14px;
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 22px;
+      cursor: pointer;
+      font-family: monospace;
+    }
+    .modal-close:hover { color: #fff; }
   </style>
 </head>
 <body>
-  <div id="game-container"></div>
-  <script type="module" src="/src/main.ts"></script>
+  <div class="container">
+    <h1>LetraCaída</h1>
+    <p class="subtitle">formá palabras · sobreviví</p>
+
+    <a href="/game.html?mode=auto" style="text-decoration:none;color:inherit;">
+      <div class="card auto">
+        <span class="badge">AUTO</span>
+        <h3>Modo Automático</h3>
+        <p>Las letras caen y las palabras se eliminan solas al formarse en línea.</p>
+      </div>
+    </a>
+
+    <a href="/game.html?mode=manual" style="text-decoration:none;color:inherit;">
+      <div class="card manual">
+        <span class="badge">MANUAL</span>
+        <h3>Modo Manual</h3>
+        <p>Arrastrá sobre las letras adyacentes para seleccionar y formar palabras.</p>
+      </div>
+    </a>
+
+    <span class="rules-link" onclick="document.getElementById('rulesModal').classList.add('open')">cómo jugar</span>
+  </div>
+
+  <div class="modal" id="rulesModal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="document.getElementById('rulesModal').classList.remove('open')">&times;</button>
+      <strong>=== CÓMO JUGAR ===</strong><br><br>
+      Letras caen del cielo.<br>
+      ← → o botones para mover.<br>
+      ENTER = cae instantáneo.<br>
+      ↓ = acelera caída.<br>
+      ESPACIO = pausa.<br><br>
+      <strong>Modo AUTO:</strong><br>
+      Palabras se eliminan solas<br>
+      al aparecer en línea.<br><br>
+      <strong>Modo MANUAL:</strong><br>
+      Arrastrá sobre letras para<br>
+      seleccionar la palabra.<br><br>
+      Cada 3 palabras → power-up.<br>
+      8 rondas = VICTORIA.<br>
+      Tablero lleno = GAME OVER.
+    </div>
+  </div>
 </body>
 </html>
