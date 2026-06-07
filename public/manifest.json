@@ -1,22 +1,14 @@
 {
   "name": "LetraCaída",
   "short_name": "LetraCaída",
-  "description": "Juego de palabras: formá palabras arrastrando letras que caen",
+  "description": "Juego de palabras: formá palabras arrastrando letras que caen estilo Tetris",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f0f23",
-  "theme_color": "#e94560",
+  "background_color": "#f8fafc",
+  "theme_color": "#6366f1",
   "icons": [
-    {
-      "src": "/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }

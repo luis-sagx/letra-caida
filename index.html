@@ -4,21 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#e94560" />
+  <meta name="theme-color" content="#6366f1" />
   <title>LetraCaída</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      background: #0f0f23;
+      background: linear-gradient(135deg, #e0e7ff 0%, #f0f4ff 50%, #fce7f3 100%);
       overflow: hidden;
       display: flex;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, sans-serif;
     }
     #game-container {
       width: 100%;
       max-width: 400px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(99, 102, 241, 0.15);
     }
   </style>
 </head>

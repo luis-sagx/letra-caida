@@ -10,43 +10,44 @@ export class PowerUpScene extends Phaser.Scene {
 
   create(data: { choices: PowerUp[] }): void {
     this.choices = data.choices;
-    const { width, height } = this.cameras.main;
+    const { width: w, height: h } = this.cameras.main;
 
-    this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.7);
+    this.add.rectangle(w / 2, h / 2, w, h, 0x1e293b, 0.75);
 
-    this.add.text(width / 2, height * 0.15, '¡Elegí un Power-Up!', {
-      fontSize: '22px', color: '#e94560', fontFamily: 'Arial', fontStyle: 'bold',
+    this.add.text(w / 2, h * 0.12, '¡Elegí un Power-Up!', {
+      fontSize: '24px', color: '#f59e0b', fontFamily: 'Arial', fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    const cardWidth = 320;
-    const cardHeight = 100;
-    const startY = height * 0.30;
-    const gap = 120;
+    const cardW = 310;
+    const cardH = 90;
+    const startY = h * 0.28;
+    const gap = 115;
 
     this.choices.forEach((powerUp, i) => {
       const y = startY + i * gap;
 
-      const card = this.add.rectangle(width / 2, y, cardWidth, cardHeight, 0x16213e)
-        .setStrokeStyle(2, 0x0f3460)
+      const card = this.add.rectangle(w / 2, y, cardW, cardH, 0xffffff)
+        .setStrokeStyle(2, 0xe2e8f0)
         .setInteractive({ useHandCursor: true });
 
-      this.add.text(width / 2, y - 20, powerUp.name, {
-        fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold',
+      this.add.text(w / 2, y - 22, powerUp.name, {
+        fontSize: '17px', color: '#1e293b', fontFamily: 'Arial', fontStyle: 'bold',
       }).setOrigin(0.5);
 
-      this.add.text(width / 2, y + 12, powerUp.description, {
-        fontSize: '13px', color: '#a0a0b0', fontFamily: 'Arial',
+      this.add.text(w / 2, y + 10, powerUp.description, {
+        fontSize: '13px', color: '#64748b', fontFamily: 'Arial',
       }).setOrigin(0.5);
 
+      const tagBg = powerUp.permanent ? 0x10b981 : 0xef4444;
       const tag = powerUp.permanent ? 'PERMANENTE' : 'TEMPORAL';
-      this.add.text(width / 2 + 100, y - 35, tag, {
+      this.add.text(w / 2 + 100, y - 35, tag, {
         fontSize: '10px', color: '#ffffff', fontFamily: 'Arial',
-        backgroundColor: powerUp.permanent ? '#4e9f3d' : '#e94560',
-        padding: { x: 6, y: 2 },
+        backgroundColor: '#' + tagBg.toString(16).padStart(6, '0'),
+        padding: { x: 8, y: 2 },
       }).setOrigin(0.5);
 
-      card.on('pointerover', () => card.setFillStyle(0x1a1a4e));
-      card.on('pointerout', () => card.setFillStyle(0x16213e));
+      card.on('pointerover', () => card.setFillStyle(0xf1f5f9));
+      card.on('pointerout', () => card.setFillStyle(0xffffff));
       card.on('pointerdown', () => {
         this.scene.stop('PowerUpScene');
         this.scene.get('GameScene').events.emit('powerup-chosen', powerUp);

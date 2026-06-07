@@ -6,11 +6,30 @@ const TILE_GAP = 2;
 const BOARD_OFFSET_X = 24;
 const BOARD_OFFSET_Y = 80;
 
+// Vibrant color per vowel/consonant group
+function tileColor(char: string): { bg: number; border: number; text: number } {
+  const vowels = 'aeiouáéíóú';
+  const rare = 'ñzxw';
+  const strong = 'jqky';
+
+  if (vowels.includes(char.toLowerCase())) {
+    return { bg: 0xfef3c7, border: 0xf59e0b, text: 0x92400e };   // amber/warm
+  }
+  if (rare.includes(char.toLowerCase())) {
+    return { bg: 0xfce7f3, border: 0xec4899, text: 0x9d174d };   // pink
+  }
+  if (strong.includes(char.toLowerCase())) {
+    return { bg: 0xe0e7ff, border: 0x6366f1, text: 0x3730a3 };   // indigo
+  }
+  return { bg: 0xf1f5f9, border: 0x94a3b8, text: 0x334155 };      // slate
+}
+
 export class LetterTile extends Phaser.GameObjects.Container {
   public letterData: Letter;
   private bg: Phaser.GameObjects.Rectangle;
   private text: Phaser.GameObjects.Text;
   private highlight: Phaser.GameObjects.Rectangle;
+  private letterColor: { bg: number; border: number; text: number };
 
   static tileSize(): number {
     return TILE_SIZE + TILE_GAP;
@@ -28,21 +47,25 @@ export class LetterTile extends Phaser.GameObjects.Container {
     super(scene, x, y);
 
     this.letterData = letter;
+    this.letterColor = tileColor(letter.char);
 
-    this.bg = scene.add.rectangle(0, 0, TILE_SIZE, TILE_SIZE, 0x16213e)
-      .setStrokeStyle(2, 0x0f3460);
+    // Rounded tile background
+    this.bg = scene.add.rectangle(0, 0, TILE_SIZE - 2, TILE_SIZE - 2, this.letterColor.bg)
+      .setStrokeStyle(2, this.letterColor.border);
     this.add(this.bg);
 
+    // Highlight ring (hidden by default)
     this.highlight = scene.add.rectangle(0, 0, TILE_SIZE + 4, TILE_SIZE + 4)
-      .setStrokeStyle(3, 0xe94560)
-      .setFillStyle(0xe94560, 0.2)
+      .setStrokeStyle(3, 0xf59e0b)
+      .setFillStyle(0xfef3c7, 0.3)
       .setVisible(false);
     this.add(this.highlight);
 
+    // Letter text
     const displayChar = letter.char === 'ñ' ? 'ñ' : letter.char.toUpperCase();
     this.text = scene.add.text(0, 0, displayChar, {
       fontSize: '22px',
-      color: '#ffffff',
+      color: '#' + this.letterColor.text.toString(16).padStart(6, '0'),
       fontFamily: 'Arial, sans-serif',
       fontStyle: 'bold',
     }).setOrigin(0.5);
@@ -57,9 +80,11 @@ export class LetterTile extends Phaser.GameObjects.Container {
   setHighlighted(on: boolean): void {
     this.highlight.setVisible(on);
     if (on) {
-      this.bg.setFillStyle(0x1a1a4e);
+      this.bg.setFillStyle(0xfef3c7);
+      this.bg.setStrokeStyle(3, 0xf59e0b);
     } else {
-      this.bg.setFillStyle(0x16213e);
+      this.bg.setFillStyle(this.letterColor.bg);
+      this.bg.setStrokeStyle(2, this.letterColor.border);
     }
   }
 

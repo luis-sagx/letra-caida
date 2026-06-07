@@ -6,56 +6,58 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create(data: { score: number; round: number; won: boolean }): void {
-    const { width, height } = this.cameras.main;
+    const { width: w, height: h } = this.cameras.main;
 
-    const title = data.won ? '🎉 ¡GANASTE!' : '💀 Game Over';
-    const titleColor = data.won ? '#4e9f3d' : '#e94560';
+    const title = data.won ? '🎉 ¡GANASTE!' : 'Fin de la partida';
+    const titleColor = data.won ? '#10b981' : '#ef4444';
 
-    this.add.text(width / 2, height * 0.12, title, {
-      fontSize: '36px', color: titleColor, fontFamily: 'Arial', fontStyle: 'bold',
+    this.add.text(w / 2, h * 0.10, title, {
+      fontSize: '32px', color: titleColor, fontFamily: 'Arial', fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    const statsY = height * 0.28;
-    this.add.text(width / 2, statsY, `Ronda alcanzada: ${data.round}/8`, {
-      fontSize: '18px', color: '#ffffff', fontFamily: 'Arial',
+    // Stats card
+    const card = this.add.graphics();
+    card.fillStyle(0xffffff, 1);
+    card.fillRoundedRect(w / 2 - 140, h * 0.18, 280, 130, 12);
+    card.lineStyle(2, 0xe2e8f0);
+    card.strokeRoundedRect(w / 2 - 140, h * 0.18, 280, 130, 12);
+
+    this.add.text(w / 2, h * 0.24, `Ronda ${data.round}/8`, {
+      fontSize: '22px', color: '#1e293b', fontFamily: 'Arial', fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, statsY + 35, `Puntaje final: ${data.score}`, {
-      fontSize: '18px', color: '#e94560', fontFamily: 'Arial', fontStyle: 'bold',
+    this.add.text(w / 2, h * 0.32, `${data.score} puntos`, {
+      fontSize: '28px', color: '#6366f1', fontFamily: 'Arial', fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    const shareBtn = this.add.rectangle(width / 2, height * 0.55, 220, 50, 0x16213e)
-      .setStrokeStyle(2, 0x0f3460)
+    // Share
+    const shareBtn = this.add.rectangle(w / 2, h * 0.52, 200, 50, 0xf1f5f9)
+      .setStrokeStyle(2, 0xcbd5e1)
       .setInteractive({ useHandCursor: true });
-    this.add.text(width / 2, height * 0.55, '📋 COMPARTIR', {
-      fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold',
+    this.add.text(w / 2, h * 0.52, '📋 COMPARTIR', {
+      fontSize: '16px', color: '#1e293b', fontFamily: 'Arial', fontStyle: 'bold',
     }).setOrigin(0.5);
-
-    shareBtn.on('pointerover', () => shareBtn.setFillStyle(0x1a1a4e));
-    shareBtn.on('pointerout', () => shareBtn.setFillStyle(0x16213e));
+    shareBtn.on('pointerover', () => shareBtn.setFillStyle(0xe2e8f0));
+    shareBtn.on('pointerout', () => shareBtn.setFillStyle(0xf1f5f9));
     shareBtn.on('pointerdown', () => this.shareResult(data));
 
-    const playBtn = this.add.rectangle(width / 2, height * 0.68, 220, 56, 0xe94560)
+    // Play again
+    const playBtn = this.add.rectangle(w / 2, h * 0.65, 200, 56, 0x6366f1)
       .setInteractive({ useHandCursor: true });
-    this.add.text(width / 2, height * 0.68, 'OTRA RUN', {
+    this.add.text(w / 2, h * 0.65, 'OTRA RUN', {
       fontSize: '22px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold',
     }).setOrigin(0.5);
+    playBtn.on('pointerover', () => playBtn.setFillStyle(0x818cf8));
+    playBtn.on('pointerout', () => playBtn.setFillStyle(0x6366f1));
+    playBtn.on('pointerdown', () => this.scene.start('GameScene', { round: 1, score: 0 }));
 
-    playBtn.on('pointerover', () => playBtn.setFillStyle(0xff6b81));
-    playBtn.on('pointerout', () => playBtn.setFillStyle(0xe94560));
-    playBtn.on('pointerdown', () => {
-      this.scene.start('GameScene', { round: 1, score: 0 });
-    });
-
-    const menuBtn = this.add.text(width / 2, height * 0.80, '← Menú', {
-      fontSize: '16px', color: '#a0a0b0', fontFamily: 'Arial',
+    // Menu
+    const menuBtn = this.add.text(w / 2, h * 0.78, '← Menú', {
+      fontSize: '15px', color: '#64748b', fontFamily: 'Arial',
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    menuBtn.on('pointerover', () => menuBtn.setColor('#ffffff'));
-    menuBtn.on('pointerout', () => menuBtn.setColor('#a0a0b0'));
-    menuBtn.on('pointerdown', () => {
-      this.scene.start('MenuScene');
-    });
+    menuBtn.on('pointerover', () => menuBtn.setColor('#6366f1'));
+    menuBtn.on('pointerout', () => menuBtn.setColor('#64748b'));
+    menuBtn.on('pointerdown', () => this.scene.start('MenuScene'));
 
     // Save stats
     const saved = localStorage.getItem('letra-caida-stats');
@@ -67,17 +69,16 @@ export class GameOverScene extends Phaser.Scene {
 
   private shareResult(data: { score: number; round: number; won: boolean }): void {
     const emoji = data.won ? '🎉' : '💀';
-    const text = `${emoji} LetraCaída\nRonda ${data.round}/8 · ${data.score} pts\n¿Podés superarme?`;
+    const text = `${emoji} LetraCaída — Ronda ${data.round}/8 · ${data.score} pts\n¿Podés superarme?`;
 
     if (navigator.share) {
       navigator.share({ title: 'LetraCaída', text });
     } else {
       navigator.clipboard.writeText(text).then(() => {
-        const { width, height } = this.cameras.main;
-        const toast = this.add.text(width / 2, height * 0.90, '¡Resultado copiado!', {
-          fontSize: '14px', color: '#4e9f3d', fontFamily: 'Arial',
+        const t = this.add.text(this.cameras.main.width / 2, this.cameras.main.height * 0.88, '✓ Copiado', {
+          fontSize: '14px', color: '#10b981', fontFamily: 'Arial',
         }).setOrigin(0.5).setDepth(5);
-        this.time.delayedCall(2000, () => toast.destroy());
+        this.time.delayedCall(2000, () => t.destroy());
       });
     }
   }
