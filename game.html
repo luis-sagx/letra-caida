@@ -19,6 +19,31 @@
       user-select: none;
       -webkit-user-select: none;
     }
+    /* Outer row: game + a lateral ad slot on wide viewports */
+    .page {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .ad-rail {
+      width: 160px;
+      min-height: 560px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    /* Hide the ad rail when there's no room beside the board */
+    @media (max-width: 900px) {
+      .ad-rail { display: none; }
+    }
     .layout {
       display: flex;
       gap: 12px;
@@ -137,32 +162,37 @@
   </style>
 </head>
 <body>
-  <div style="display:flex;flex-direction:column;align-items:center;">
-    <div class="layout">
-      <!-- Left: score info -->
-      <div class="info-panel">
-        <div>
-          <div class="score-val" id="score">0</div>
-          <div class="score-label">puntos</div>
+  <div class="page">
+    <div style="display:flex;flex-direction:column;align-items:center;">
+      <div class="layout">
+        <!-- Left: score info -->
+        <div class="info-panel">
+          <div>
+            <div class="score-val" id="score">0</div>
+            <div class="score-label">puntos</div>
+          </div>
+          <div class="combo-val" id="combo"></div>
+          <div>
+            <div class="round-val" id="round">R 1/8</div>
+          </div>
+          <span class="mode-tag" id="modeBadge">AUTO</span>
+          <div class="goal-val" id="goal"></div>
         </div>
-        <div class="combo-val" id="combo"></div>
-        <div>
-          <div class="round-val" id="round">R 1/8</div>
-        </div>
-        <span class="mode-tag" id="modeBadge">AUTO</span>
-        <div class="goal-val" id="goal"></div>
-      </div>
 
-      <!-- Center: canvas -->
-      <div>
-        <div id="game-board"></div>
-        <div class="ctrl-row">
-          <button class="ctrl-btn" id="btnLeft">&lt;</button>
-          <button class="pause-btn" id="btnPause">| |</button>
-          <button class="ctrl-btn" id="btnRight">&gt;</button>
+        <!-- Center: canvas -->
+        <div>
+          <div id="game-board"></div>
+          <div class="ctrl-row">
+            <button class="ctrl-btn" id="btnLeft">&lt;</button>
+            <button class="pause-btn" id="btnPause">| |</button>
+            <button class="ctrl-btn" id="btnRight">&gt;</button>
+          </div>
         </div>
       </div>
     </div>
+
+    <!-- Lateral ad slot -->
+    <div class="ad-rail" id="adRail">Publicidad</div>
   </div>
 
   <div class="modal-overlay" id="pauseModal">
@@ -170,6 +200,19 @@
       <h2>PAUSA</h2>
       <button class="modal-btn" id="btnResume">CONTINUAR</button>
       <button class="modal-btn secondary" id="btnQuit">SALIR AL MENU</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="overModal">
+    <div class="modal-box">
+      <div id="overIcon" style="font-size:48px;margin-bottom:8px;">💀</div>
+      <h2 id="overTitle" style="margin-bottom:14px;">GAME OVER</h2>
+      <div id="overScore" style="font-size:40px;font-weight:700;color:#4f46e5;line-height:1;">0</div>
+      <div style="font-size:10px;color:#94a3b8;margin-bottom:6px;">puntos</div>
+      <div id="overRound" style="font-size:13px;font-weight:700;color:#64748b;margin-bottom:6px;">Ronda 1/8</div>
+      <div id="overBest" style="font-size:11px;color:#f59e0b;font-weight:700;margin-bottom:22px;"></div>
+      <button class="modal-btn" id="btnReplay">JUGAR DE NUEVO</button>
+      <button class="modal-btn secondary" id="btnOverQuit">SALIR AL MENU</button>
     </div>
   </div>
 

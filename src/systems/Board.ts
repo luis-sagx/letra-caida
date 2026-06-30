@@ -42,8 +42,11 @@ export class Board {
     return false;
   }
 
-  removeTiles(toRemove: Letter[]): Letter[] {
-    const moved: Letter[] = [];
+  /** Removes tiles and drops the rest down by gravity. Returns the exact
+   * from→to moves (by position, not by char) so callers can reposition the
+   * matching visual sprite without ambiguity when columns hold duplicate letters. */
+  removeTiles(toRemove: Letter[]): Array<{ fromRow: number; toRow: number; col: number }> {
+    const moved: Array<{ fromRow: number; toRow: number; col: number }> = [];
 
     for (const tile of toRemove) {
       this.grid[tile.row][tile.col] = null;
@@ -61,7 +64,7 @@ export class Board {
             this.grid[r][c] = null;
             tile.row = lowest;
             this.grid[lowest][c] = tile;
-            moved.push(tile);
+            moved.push({ fromRow: r, toRow: lowest, col: c });
           }
         }
       }

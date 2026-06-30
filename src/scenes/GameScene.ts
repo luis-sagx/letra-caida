@@ -55,6 +55,7 @@ export class GameScene extends Phaser.Scene {
   private cursorKeys!: Phaser.Types.Input.Keyboard.CursorKeys;
   private enterKey!: Phaser.Input.Keyboard.Key;
   private spaceKey!: Phaser.Input.Keyboard.Key;
+  private nextMove = 0;
 
   private _ready = false;
   private _initPayload!: InitPayload;
@@ -224,7 +225,7 @@ export class GameScene extends Phaser.Scene {
     this.fallingTile.letterData.row = nr;
     this.tweens.add({
       targets: this.fallingTile, y: LetterTile.gridToPixel(nr, this.fc).y,
-      duration: this.soft ? 35 : 90, ease: 'Quad.easeIn',
+      duration: this.soft ? 20 : 90, ease: 'Quad.easeIn',
     });
     this.updateGhost();
   }
@@ -243,6 +244,7 @@ export class GameScene extends Phaser.Scene {
   private hardDrop(): void {
     if (!this.fallingTile || this.gameOver || this.powerUpPending || this.locked || this.paused) return;
     this.locked = true;
+    this.tweens.killTweensOf(this.fallingTile);
     let dr = this.fr;
     while (dr + 1 < BOARD_ROWS && this.board.getTile(dr + 1, this.fc) === null) dr++;
     this.fr = dr;
@@ -268,6 +270,12 @@ export class GameScene extends Phaser.Scene {
   private lockPiece(): void {
     if (!this.fallingTile || this.locked) return;
     this.locked = true;
+    this.tweens.killTweensOf(this.fallingTile);
+    // Re-settle to the true lowest empty cell in this column. Guards against
+    // off-by-one / timing races that left a tile floating one cell too high.
+    let dr = this.fr;
+    while (dr + 1 < BOARD_ROWS && this.board.getTile(dr + 1, this.fc) === null) dr++;
+    this.fr = dr;
     this.fallingTile.letterData.row = this.fr;
     this.fallingTile.letterData.col = this.fc;
     this.completeLock();
@@ -302,8 +310,17 @@ export class GameScene extends Phaser.Scene {
   private scanAutoWords(): void {
     if (this.gameOver || this.powerUpPending || this.paused) return;
     const found: LetterTile[] = [];
+    const min = this.validator.getMinLength();
+    // Within a contiguous run, scan every substring and take the longest valid
+    // word. Lets "mares" (or at least "mar") clear out of a longer run like "marese".
     const chk = (s: LetterTile[]) => {
-      if (s.length >= 3) { const w = s.map(t => t.letterData.char).join(''); if (this.validator.isValid(w)) found.push(...s); }
+      for (let len = s.length; len >= min; len--) {
+        for (let st = 0; st + len <= s.length; st++) {
+          const seg = s.slice(st, st + len);
+          const w = seg.map(t => t.letterData.char).join('');
+          if (this.validator.isValid(w)) { found.push(...seg); return; }
+        }
+      }
     };
     for (let r = 0; r < BOARD_ROWS; r++) { let s: LetterTile[] = []; for (let c = 0; c < BOARD_COLS; c++) { const t = this.tileMap.get(`${r},${c}`); if (t?.active) s.push(t); else { chk(s); s = []; } } chk(s); }
     for (let c = 0; c < BOARD_COLS; c++) { let s: LetterTile[] = []; for (let r = 0; r < BOARD_ROWS; r++) { const t = this.tileMap.get(`${r},${c}`); if (t?.active) s.push(t); else { chk(s); s = []; } } chk(s); }
@@ -357,15 +374,18 @@ export class GameScene extends Phaser.Scene {
         this.tweens.add({ targets: p, x: ct.x + Math.cos(a) * 30, y: ct.y + Math.sin(a) * 30, alpha: 0, duration: 300, onComplete: () => p.destroy() });
       }
       rem.forEach(t => this.tileMap.delete(`${t.letterData.row},${t.letterData.col}`));
-      this.board.removeTiles(rem.map(t => t.letterData));
+      const moves = this.board.removeTiles(rem.map(t => t.letterData));
 
-      // Gravity rebuild
-      const nm = new Map<string, LetterTile>();
-      for (const [, t] of this.tileMap) {
-        const col = t.letterData.col; let nr = -1;
-        for (let r = BOARD_ROWS - 1; r >= 0; r--) { const c = this.board.getTile(r, col); if (c && c.char === t.letterData.char) { nr = r; break; } }
-        if (nr >= 0) { if (nr !== t.letterData.row) { t.letterData.row = nr; t.fallTo(nr); } nm.set(`${nr},${col}`, t); }
-        else t.destroy();
+      // Gravity rebuild: apply the exact from→to moves the board computed,
+      // keyed by position so tiles never get matched to the wrong sprite.
+      const nm = new Map<string, LetterTile>(this.tileMap);
+      for (const { fromRow, toRow, col } of moves) {
+        const key = `${fromRow},${col}`;
+        const t = nm.get(key);
+        if (!t) continue;
+        nm.delete(key);
+        t.fallTo(toRow);
+        nm.set(`${toRow},${col}`, t);
       }
       this.tileMap = nm;
 
@@ -437,13 +457,25 @@ export class GameScene extends Phaser.Scene {
   update(): void {
     if (this.gameOver || this.powerUpPending) return;
     if (this.cursorKeys) {
-      if (Phaser.Input.Keyboard.JustDown(this.cursorKeys.left)) this.moveFalling(-1);
-      if (Phaser.Input.Keyboard.JustDown(this.cursorKeys.right)) this.moveFalling(1);
+      // Horizontal move with hold-to-repeat (DAS): initial press, then auto-repeat while held
+      const now = this.time.now;
+      const left = this.cursorKeys.left.isDown;
+      const right = this.cursorKeys.right.isDown;
+      if (Phaser.Input.Keyboard.JustDown(this.cursorKeys.left)) { this.moveFalling(-1); this.nextMove = now + 180; }
+      else if (Phaser.Input.Keyboard.JustDown(this.cursorKeys.right)) { this.moveFalling(1); this.nextMove = now + 180; }
+      else if ((left || right) && now >= this.nextMove) {
+        this.moveFalling(left ? -1 : 1);
+        this.nextMove = now + 70;
+      }
+
+      // Soft drop (down): noticeably faster than the base fall speed
       if (this.cursorKeys.down.isDown && this.fallingTile && !this.locked && !this.paused) {
-        if (!this.soft) { this.soft = true; this.fi = Math.max(this.fiBase / 3, 60); this.fallTimer.reset({ delay: this.fi, callback: this.fallStep, callbackScope: this, loop: true }); }
+        if (!this.soft) { this.soft = true; this.fi = Math.max(this.fiBase / 6, 45); this.fallTimer.reset({ delay: this.fi, callback: this.fallStep, callbackScope: this, loop: true }); }
       } else if (this.soft) { this.soft = false; this.fi = this.fiBase; this.fallTimer.reset({ delay: this.fi, callback: this.fallStep, callbackScope: this, loop: true }); }
-      if (Phaser.Input.Keyboard.JustDown(this.enterKey) && this.fallingTile && !this.locked && !this.paused) this.hardDrop();
-      if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) this.togglePause();
+
+      // Hard drop: Space (primary) or Enter
+      if ((Phaser.Input.Keyboard.JustDown(this.spaceKey) || Phaser.Input.Keyboard.JustDown(this.enterKey))
+          && this.fallingTile && !this.locked && !this.paused) this.hardDrop();
     }
   }
 }

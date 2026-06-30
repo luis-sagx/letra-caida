@@ -33,7 +33,7 @@ async function init() {
 
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.CANVAS,
-    width: 416,
+    width: 370,
     height: 560,
     parent: 'game-board',
     backgroundColor: '#ffffff',
@@ -42,7 +42,7 @@ async function init() {
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: 416,
+      width: 370,
       height: 560,
     },
     render: {
@@ -119,25 +119,35 @@ function wireEvents(scene: GameScene) {
   });
 
   scene.events.on('gameOver', (data: { score: number; round: number; won: boolean }) => {
-    const tag = data.won ? 'VICTORIA' : 'GAME OVER';
-    const text = `[${tag}] LetraCaida — R ${data.round}/8 · ${data.score} pts`;
-
     // Save stats
     const saved = localStorage.getItem('letra-caida-stats');
     const stats = saved ? JSON.parse(saved) : { runs: 0, bestScore: 0, wordsDiscovered: 0 };
     stats.runs++;
-    stats.bestScore = Math.max(stats.bestScore, data.score);
+    const prevBest = stats.bestScore || 0;
+    stats.bestScore = Math.max(prevBest, data.score);
     localStorage.setItem('letra-caida-stats', JSON.stringify(stats));
 
-    // Simple game over display
-    setTimeout(() => {
-      const msg = `${tag}\n\nRonda ${data.round}/8\n${data.score} puntos\n\n¿Jugar de nuevo?`;
-      if (confirm(msg)) {
-        window.location.reload();
-      } else {
-        window.location.href = '/';
-      }
-    }, 100);
+    // Populate + show the game-over modal
+    const $overModal = document.getElementById('overModal')!;
+    const $overIcon = document.getElementById('overIcon')!;
+    const $overTitle = document.getElementById('overTitle')!;
+    const $overScore = document.getElementById('overScore')!;
+    const $overRound = document.getElementById('overRound')!;
+    const $overBest = document.getElementById('overBest')!;
+    const $btnReplay = document.getElementById('btnReplay')!;
+    const $btnOverQuit = document.getElementById('btnOverQuit')!;
+
+    $overIcon.textContent = data.won ? '🏆' : '💀';
+    $overTitle.textContent = data.won ? '¡VICTORIA!' : 'GAME OVER';
+    $overTitle.style.color = data.won ? '#059669' : '#ef4444';
+    $overScore.textContent = String(data.score);
+    $overRound.textContent = `Ronda ${data.round}/8`;
+    $overBest.textContent = data.score > prevBest ? '★ NUEVO RÉCORD' : `Mejor: ${stats.bestScore}`;
+
+    $btnReplay.addEventListener('click', () => window.location.reload(), { once: true });
+    $btnOverQuit.addEventListener('click', () => { window.location.href = '/'; }, { once: true });
+
+    setTimeout(() => $overModal.classList.add('open'), 250);
   });
 }
 

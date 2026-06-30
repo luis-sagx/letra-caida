@@ -5,7 +5,7 @@ const TILE_SIZE = 44;
 const TILE_GAP = 2;
 export const BOARD_OFFSET_X = 24;
 export const BOARD_OFFSET_Y = 44;
-export const BOARD_COLS = 8;
+export const BOARD_COLS = 7;
 export const BOARD_ROWS = 10;
 
 // Vibrant color palette — each tile gets a random one
